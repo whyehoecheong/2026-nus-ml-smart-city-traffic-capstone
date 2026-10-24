@@ -1,3 +1,8 @@
+-- Part 1 Task 1.1
+	Select count(*) from Metro_Interstate_Traffic_Volume
+
+
+-- Part 1 Task 1.2 
 CREATE VIEW IF NOT EXISTS v_annual_traffic_comparison AS
     WITH yearly_summary AS (
         SELECT 
@@ -30,31 +35,31 @@ CREATE VIEW IF NOT EXISTS v_annual_traffic_comparison AS
 	
 	SELECT * FROM v_annual_traffic_comparison;
 
-	  WITH yearly_summary AS (
-        SELECT 
-            substr(field8, 1, 4) AS year,
-            SUM(CAST(field9 AS INTEGER)) AS total_traffic_volume
-        FROM Metro_Interstate_Traffic_Volume
-        WHERE field8 != 'date_time'
-        GROUP BY year
-    )
+	-- part 1 Task 1.2
+	WITH yearly_summary AS (
     SELECT 
-        year,
-        LAG(total_traffic_volume) OVER (ORDER BY year) AS prev_year_traffic,
-        total_traffic_volume AS current_year_traffic,
-        total_traffic_volume - LAG(total_traffic_volume) OVER (ORDER BY year) AS volume_difference,
-        ROUND(
-            (total_traffic_volume - LAG(total_traffic_volume) OVER (ORDER BY year)) * 100.0 / 
-            LAG(total_traffic_volume) OVER (ORDER BY year), 
-            2
-        ) || '%' AS pct_change,
-        CASE 
-            WHEN LAG(total_traffic_volume) OVER (ORDER BY year) IS NULL THEN 'Baseline'
-            WHEN total_traffic_volume > LAG(total_traffic_volume) OVER (ORDER BY year) THEN 'Increase'
-            WHEN total_traffic_volume < LAG(total_traffic_volume) OVER (ORDER BY year) THEN 'Decrease'
-            ELSE 'No Change'
-        END AS trend
-    FROM yearly_summary
+        substr(date_time, 1, 4) AS year,
+        SUM(traffic_volume) AS total_traffic_volume
+    FROM Metro_Interstate_Traffic_Volume
+    GROUP BY year
+)
+SELECT 
+    year,
+    LAG(total_traffic_volume) OVER (ORDER BY year) AS prev_year_traffic,
+    total_traffic_volume AS current_year_traffic,
+    total_traffic_volume - LAG(total_traffic_volume) OVER (ORDER BY year) AS volume_difference,
+    ROUND(
+        (total_traffic_volume - LAG(total_traffic_volume) OVER (ORDER BY year)) * 100.0 / 
+        LAG(total_traffic_volume) OVER (ORDER BY year), 
+        2
+    ) || '%' AS pct_change,
+    CASE 
+        WHEN LAG(total_traffic_volume) OVER (ORDER BY year) IS NULL THEN 'Baseline'
+        WHEN total_traffic_volume > LAG(total_traffic_volume) OVER (ORDER BY year) THEN 'Increase'
+        WHEN total_traffic_volume < LAG(total_traffic_volume) OVER (ORDER BY year) THEN 'Decrease'
+        ELSE 'No Change'
+    END AS trend
+FROM yearly_summary;
 	
 	   SELECT 
         date,
@@ -69,78 +74,117 @@ CREATE VIEW IF NOT EXISTS v_annual_traffic_comparison AS
     GROUP BY date
     ORDER BY date;
 	
-	
-	
-	-- Temperature
-	WITH holiday_dates AS (
-        SELECT '2015 New Year''s Day' AS holiday, '2015-01-01' AS target_date UNION ALL
-        SELECT '2015 Labor Day', '2015-09-07' UNION ALL
-        SELECT '2016 New Year''s Day', '2016-01-01' UNION ALL
-        SELECT '2016 Labor Day', '2016-09-05' UNION ALL
-        SELECT '2017 New Year''s Day', '2017-01-01' UNION ALL
-        SELECT '2017 New Year''s Observed (Jan 2)', '2017-01-02' UNION ALL
-        SELECT '2017 Labor Day', '2017-09-04'
-    )
+	-- Part 1 Task 1.3
+	WITH holiday_targets AS (
+    -- New Year's Day (Jan 1)
+    SELECT 'New Year''s Day' AS holiday_type, '2015' AS year, '2015-01-01' AS target_date UNION ALL
+    SELECT 'New Year''s Day', '2016', '2016-01-01' UNION ALL
+    SELECT 'New Year''s Day', '2017', '2017-01-01' UNION ALL
+    
+    -- Labor Day (First Monday in September)
+    SELECT 'Labor Day', '2015', '2015-09-07' UNION ALL
+    SELECT 'Labor Day', '2016', '2016-09-05' UNION ALL
+    SELECT 'Labor Day', '2017', '2017-09-04'
+),
+daily_metrics AS (
     SELECT 
-        h.holiday,
+        h.holiday_type,
+        h.year,
         h.target_date,
-        COUNT(t.field2) AS hours_recorded,
-        ROUND(AVG(CAST(t.field2 AS REAL)), 2) AS avg_kelvin,
-        ROUND(AVG(CAST(t.field2 AS REAL)) - 273.15, 1) || ' °C' AS avg_celsius,
-        ROUND((AVG(CAST(t.field2 AS REAL)) - 273.15) * 9.0 / 5.0 + 32, 1) || ' °F' AS avg_fahrenheit,
-        ROUND(MIN(CAST(t.field2 AS REAL)) - 273.15, 1) || ' °C' AS min_celsius,
-        ROUND(MAX(CAST(t.field2 AS REAL)) - 273.15, 1) || ' °C' AS max_celsius
-    FROM holiday_dates h
-    LEFT JOIN Metro_Interstate_Traffic_Volume t 
-        ON substr(t.field8, 1, 10) = h.target_date 
-        AND t.field8 != 'date_time'
-    GROUP BY h.holiday, h.target_date
-    ORDER BY h.target_date;
+        COUNT(t.temp) AS hours_recorded,
+        AVG(t.temp) AS avg_k,
+        MIN(t.temp) AS min_k,
+        MAX(t.temp) AS max_k,
+        MAX(t.temp) - MIN(t.temp) AS range_k,
+        -- Population standard deviation of hourly temperatures
+        SQRT(AVG(t.temp * t.temp) - (AVG(t.temp) * AVG(t.temp))) AS std_dev_k
+    FROM holiday_targets h
+    LEFT JOIN Metro_Interstate_Traffic_Volume t
+        ON substr(t.date_time, 1, 10) = h.target_date
+        AND t.temp > 0  -- Filter out faulty 0K sensor values
+    GROUP BY h.holiday_type, h.year, h.target_date
+)
+SELECT 
+    holiday_type,
+    year,
+    target_date,
+    hours_recorded,
+    
+    -- Average Temperatures
+    ROUND(avg_k, 2) AS avg_kelvin,
+    ROUND(avg_k - 273.15, 1) || ' °C' AS avg_celsius,
+    ROUND((avg_k - 273.15) * 9.0 / 5.0 + 32, 1) || ' °F' AS avg_fahrenheit,
+    
+    -- Minimum & Maximum
+    ROUND(min_k - 273.15, 1) || ' °C' AS min_celsius,
+    ROUND(max_k - 273.15, 1) || ' °C' AS max_celsius,
+    
+    -- Diurnal Range (Max - Min) & Intraday Stability
+    ROUND(range_k, 1) || ' °C' AS temp_range,
+    ROUND(std_dev_k, 2) AS intraday_std_dev
+FROM daily_metrics
+ORDER BY holiday_type, year;
+	
+-- Temperature
+WITH holiday_dates AS (
+    SELECT '2015 New Year''s Day' AS holiday, '2015-01-01' AS target_date UNION ALL
+    SELECT '2015 Labor Day', '2015-09-07' UNION ALL
+    SELECT '2016 New Year''s Day', '2016-01-01' UNION ALL
+    SELECT '2016 Labor Day', '2016-09-05' UNION ALL
+    SELECT '2017 New Year''s Day', '2017-01-01' UNION ALL
+    SELECT '2017 New Year''s Observed (Jan 2)', '2017-01-02' UNION ALL
+    SELECT '2017 Labor Day', '2017-09-04'
+)
+SELECT 
+    h.holiday,
+    h.target_date,
+    COUNT(t.temp) AS hours_recorded,
+    ROUND(AVG(t.temp), 2) AS avg_kelvin,
+    ROUND(AVG(t.temp) - 273.15, 1) || ' °C' AS avg_celsius,
+    ROUND((AVG(t.temp) - 273.15) * 9.0 / 5.0 + 32, 1) || ' °F' AS avg_fahrenheit,
+    ROUND(MIN(t.temp) - 273.15, 1) || ' °C' AS min_celsius,
+    ROUND(MAX(t.temp) - 273.15, 1) || ' °C' AS max_celsius
+FROM holiday_dates h
+LEFT JOIN Metro_Interstate_Traffic_Volume t 
+    ON substr(t.date_time, 1, 10) = h.target_date
+GROUP BY h.holiday, h.target_date
+ORDER BY h.target_date;
 	
 	
 	-- create temp VIEW
-	CREATE VIEW v_temperature_analysis AS
-    SELECT 
-        -- Timestamps and Date Parts
-        field8 AS date_time,
-        substr(field8, 1, 10) AS date,
-        substr(field8, 1, 4)  AS year,
-        substr(field8, 6, 2)  AS month,
-        substr(field8, 9, 2)  AS day,
-        CAST(substr(field8, 12, 2) AS INTEGER) AS hour,
-        
-        -- Cleaned Holiday ('None' converted to NULL)
-        CASE 
-            WHEN field1 = 'None' OR field1 IS NULL THEN NULL 
-            ELSE field1 
-        END AS holiday,
-    
-        -- Raw Temperature (Kelvin)
-        CAST(field2 AS REAL) AS temp_kelvin,
-    
-        -- Converted Temperatures (sensor errors of 0 K treated as NULL)
-        CASE 
-            WHEN CAST(field2 AS REAL) > 0 THEN ROUND(CAST(field2 AS REAL) - 273.15, 2)
-            ELSE NULL 
-        END AS temp_celsius,
-    
-        CASE 
-            WHEN CAST(field2 AS REAL) > 0 THEN ROUND((CAST(field2 AS REAL) - 273.15) * 9.0 / 5.0 + 32.0, 2)
-            ELSE NULL 
-        END AS temp_fahrenheit,
-    
-        -- Weather Attributes
-        CAST(field3 AS REAL) AS rain_1h,
-        CAST(field4 AS REAL) AS snow_1h,
-        CAST(field5 AS INTEGER) AS clouds_all,
-        field6 AS weather_main,
-        field7 AS weather_description,
+DROP VIEW IF EXISTS v_temperature_analysis;
 
-        -- Traffic Volume
-        CAST(field9 AS INTEGER) AS traffic_volume
+CREATE VIEW v_temperature_analysis AS
+SELECT 
+    -- Timestamps and Date Parts
+    date_time,
+    substr(date_time, 1, 10) AS date,
+    substr(date_time, 1, 4)  AS year,
+    substr(date_time, 6, 2)  AS month,
+    substr(date_time, 9, 2)  AS day,
+    CAST(substr(date_time, 12, 2) AS INTEGER) AS hour,
+    
+    -- Cleaned Holiday ('None' converted to NULL)
+    CASE 
+        WHEN holiday = 'None' OR holiday IS NULL THEN NULL 
+        ELSE holiday 
+    END AS holiday,
 
-    FROM Metro_Interstate_Traffic_Volume
-    WHERE field8 != 'date_time';
+    -- Temperature
+    temp,
+    ROUND(temp - 273.15, 2) AS temp_celsius,
+
+    -- Weather Attributes
+    rain_1h,
+    snow_1h,
+    clouds_all,
+    weather_main,
+    weather_description,
+
+    -- Traffic Volume
+    traffic_volume
+
+FROM Metro_Interstate_Traffic_Volume;
 	
 	-- Holiday temperature VIEW
 	DROP VIEW IF EXISTS v_holiday_traffic_temp_comparison;
@@ -190,4 +234,6 @@ CREATE VIEW IF NOT EXISTS v_annual_traffic_comparison AS
     FROM v_holiday_traffic_temp_comparison 
     WHERE year IN ('2015', '2016', '2017') ;
 	
-	Select count(*) from Metro_Interstate_Traffic_Volume
+	
+	
+	 
