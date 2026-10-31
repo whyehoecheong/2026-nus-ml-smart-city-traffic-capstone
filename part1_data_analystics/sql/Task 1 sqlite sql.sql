@@ -1,4 +1,10 @@
 -- Part 1 Task 1.1
+DELETE FROM Metro_Interstate_Traffic_Volume
+WHERE rowid NOT IN (
+    SELECT MIN(rowid)
+    FROM Metro_Interstate_Traffic_Volume
+    GROUP BY date_time
+);
 	Select count(*) from Metro_Interstate_Traffic_Volume
 
 
