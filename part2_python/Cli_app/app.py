@@ -1,110 +1,151 @@
-import sys
-import os
-import logging
 import pandas as pd
+import numpy as np
+import logging
+import argparse
+import sys
 
-# Setup logger to write logs and user output separately
-logger = logging.getLogger('cli_app')
+# Configure a logger for this file, but actual setup of dual handlers is done in main() entry point
+logger = logging.getLogger("TrafficApp")
 
-def init_logging(debug_mode=False):
-    log_level = logging.DEBUG if debug_mode else logging.INFO
-    formatter = logging.Formatter('%(asctime)s [%(levelname)s] %(name)s: %(message)s')
-    
-    # Console Handler
-    console_handler = logging.StreamHandler(sys.stderr) # Logging details to stderr
-    console_handler.setFormatter(formatter)
-    console_handler.setLevel(log_level)
-    
-    # File Handler
-    file_handler = logging.FileHandler('pipeline.log', mode='a')
-    file_handler.setFormatter(formatter)
-    file_handler.setLevel(log_level)
-    
+class TrafficAnalyticsApp:
+    def __init__(self, data_path_or_df):
+        if isinstance(data_path_or_df, str):
+            self.df = pd.read_csv(data_path_or_df)
+        else:
+            self.df = data_path_or_df.copy()
+
+        self.df['date_time'] = pd.to_datetime(self.df['date_time'])
+        self.df = self.df.set_index('date_time').sort_index()
+
+    def query_datetime(self, datetime_str):
+        """Query traffic for a specific date and hour."""
+        logger.info(f"Command Invoked: query-datetime | Arguments: datetime_str='{datetime_str}'")
+        try:
+            target_dt = pd.to_datetime(datetime_str)
+        except Exception:
+            logger.error(f"Invalid input for datetime: '{datetime_str}'. Format must be YYYY-MM-DD HH:MM:SS.")
+            return
+
+        if target_dt in self.df.index:
+            row = self.df.loc[target_dt]
+            if isinstance(row, pd.DataFrame):
+                row = row.iloc[0]
+            print(f"\n--- Query Results for {target_dt} ---")
+            print(f"Traffic Volume: {row.get('traffic_volume', 'N/A')}")
+            print(f"Congestion Category: {row.get('congestion_category', 'N/A')}")
+            print(f"Weather: {row.get('weather_main', 'N/A')} ({row.get('weather_description', 'N/A')})")
+            print(f"Temperature: {row.get('temp', 'N/A')} K")
+        else:
+            closest_matches = self.df.index[self.df.index.indexer_between_time(target_dt.time(), target_dt.time())]
+            day_matches = closest_matches[closest_matches.date == target_dt.date()]
+            if len(day_matches) > 0:
+                row = self.df.loc[day_matches[0]]
+                print(f"\n--- Nearest Query Results for {day_matches[0]} ---")
+                print(f"Traffic Volume: {row.get('traffic_volume', 'N/A')}")
+                print(f"Congestion Category: {row.get('congestion_category', 'N/A')}")
+            else:
+                print(f"\nNo exact traffic records found for '{target_dt}'.")
+
+    def high_traffic_periods(self, threshold=5000):
+        """Retrieve hours exceeding the specified traffic volume threshold."""
+        logger.info(f"Command Invoked: high-traffic | Arguments: threshold={threshold}")
+        try:
+            threshold = int(threshold)
+        except ValueError:
+            logger.error(f"Invalid threshold argument: '{threshold}'. Must be an integer.")
+            return
+
+        high_traffic_df = self.df[self.df['traffic_volume'] >= threshold]
+        print(f"\n--- High Traffic Periods (Volume >= {threshold}) ---")
+        print(f"Total hours matching: {len(high_traffic_df)} / {len(self.df)}")
+        if len(high_traffic_df) > 0:
+            print(high_traffic_df[['traffic_volume', 'congestion_category', 'weather_main']].head(10))
+
+    def recommend_travel_periods(self, day_of_week):
+        """Identify hourly windows recommended for travel (Low/Medium-Low congestion)."""
+        logger.info(f"Command Invoked: recommend-travel | Arguments: day_of_week={day_of_week}")
+        try:
+            day_num = int(day_of_week)
+            if day_num < 0 or day_num > 6:
+                raise ValueError
+        except ValueError:
+            logger.error(f"Invalid day_of_week: '{day_of_week}'. Must be an integer between 0 (Monday) and 6 (Sunday).")
+            return
+
+        day_df = self.df[self.df.index.dayofweek == day_num]
+        if day_df.empty:
+            print(f"No matching data for weekday index: {day_num}")
+            return
+
+        hourly_stats = day_df.groupby(day_df.index.hour).agg(
+            avg_volume=('traffic_volume', 'mean'),
+            low_congestion_ratio=('congestion_category', lambda x: np.mean(x.isin(['Low', 'Medium-Low'])))
+        )
+
+        recommendations = hourly_stats.sort_values(by='low_congestion_ratio', ascending=False).head(3)
+
+        days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        print(f"\n--- Travel Recommendations for {days[day_num]} ---")
+        print("Top 3 hours with lightest predicted traffic:")
+        for hour, data in recommendations.iterrows():
+            print(f"- Hour {hour:02d}:00 (Avg Volume: {int(data['avg_volume'])}, Light Traffic Probability: {data['low_congestion_ratio']*100:.1f}%)")
+
+def setup_main_logging():
+    """Configure logging handler only in main/entry-point script writing to both console and local log file"""
     root_logger = logging.getLogger()
-    root_logger.setLevel(log_level)
+    root_logger.setLevel(logging.DEBUG)  # Capture everything up to debug
+
+    # Prevent duplicate handlers if script is executed multiple times in the notebook environment
+    if root_logger.hasHandlers():
+        root_logger.handlers.clear()
+
+    # Formatter including timestamp, log level, module name, and message
+    formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+
+    # Console Handler
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setLevel(logging.INFO)  # Keep standard console logs at INFO
+    console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
+
+    # File Handler
+    file_handler = logging.FileHandler('pipeline.log', mode='w')
+    file_handler.setLevel(logging.DEBUG)  # Keep detailed trace in the log file
+    file_handler.setFormatter(formatter)
     root_logger.addHandler(file_handler)
 
-def load_processed_data():
-    data_path = 'capstone_part2/featured_traffic_data.csv'
-    if not os.path.exists(data_path):
-        raise FileNotFoundError(f"Processed dataset not found at {data_path}. Please run the pipeline first.")
-    return pd.read_csv(data_path)
-
 def main():
-    import argparse
-    parser = argparse.ArgumentParser(description="Mini Traffic Analytics CLI Application")
-    parser.add_argument('--debug', action='store_true', help="Enable debug logging mode")
+    setup_main_logging()
     
-    subparsers = parser.add_subparsers(dest='command', help='CLI command options')
-    
-    # Command 1: query-datetime
-    parser_query = subparsers.add_parser('query-datetime', help='Query traffic details for a specific datetime.')
-    parser_query.add_argument('--dt', required=True, help='Datetime to search for (YYYY-MM-DD HH:MM:S)')
-    
-    # Command 2: high-traffic
-    parser_high = subparsers.add_parser('high-traffic', help='Retrieve time windows exceeding a congestion threshold.')
-    parser_high.add_argument('--threshold', type=int, default=5000, help='Volume threshold (default: 5000)')
-    
-    # Command 3: weekday-vs-weekend
-    subparsers.add_parser('weekday-vs-weekend', help='Compare and contrast average traffic volume.')
+    parser = argparse.ArgumentParser(description="Mini Traffic Analytics Command-Line Application")
+    parser.add_argument('--data', type=str, default='Metro_Interstate_Traffic_Volume.csv', help='Path to processed csv data')
+    subparsers = parser.add_subparsers(dest='command', help='Commands available')
+
+    p_query = subparsers.add_parser('query-datetime', help='Query traffic details for a target timestamp')
+    p_query.add_argument('datetime_str', type=str, help='Timestamp in "YYYY-MM-DD HH:MM:SS" format')
+
+    p_high = subparsers.add_parser('high-traffic', help='List hours exceeding a specific traffic volume limit')
+    p_high.add_argument('--threshold', type=str, default='5000', help='Integer threshold limit')
+
+    p_rec = subparsers.add_parser('recommend-travel', help='Get optimal travel hours on a weekday')
+    p_rec.add_argument('day_of_week', type=str, help='Integer weekday from 0 (Mon) to 6 (Sun)')
 
     args = parser.parse_args()
-    
-    # Initialise logging based on user preference
-    init_logging(debug_mode=args.debug)
-    
+
     if not args.command:
         parser.print_help()
         sys.exit(0)
-        
-    logger.info("Command invoked: %s with arguments: %s", args.command, {k: v for k, v in vars(args).items() if k != 'command'})
-    
+
     try:
-        df = load_processed_data()
+        app = TrafficAnalyticsApp(args.data)
+        if args.command == 'query-datetime':
+            app.query_datetime(args.datetime_str)
+        elif args.command == 'high-traffic':
+            app.high_traffic_periods(args.threshold)
+        elif args.command == 'recommend-travel':
+            app.recommend_travel_periods(args.day_of_week)
     except Exception as e:
-        logger.error("Unable to launch CLI due to file access error: %s", str(e))
-        print(f"[ERROR] Codebase or data issue: {e}", file=sys.stderr)
-        sys.exit(1)
-
-    if args.command == 'query-datetime':
-        try:
-            target_dt = pd.to_datetime(args.dt)
-            # Query matching hour
-            df['date_time_dt'] = pd.to_datetime(df['date_time'])
-            match = df[df['date_time_dt'] == target_dt]
-            if match.empty:
-                print(f"No records found matching date and time: {args.dt}")
-            else:
-                row = match.iloc[0]
-                print("\n--- Query Result ---")
-                print(f"Datetime:        {row['date_time']}")
-                print(f"Traffic Volume:  {row['traffic_volume']}")
-                print(f"Congestion Level:{row['congestion_category']}")
-                print(f"Weather:         {row['weather_main']} ({row['weather_description']})")
-                print(f"Temperature:     {row['temp']} K")
-        except Exception as e:
-            logger.error("Invalid datetime input format supplied: %s. Exception: %s", args.dt, str(e))
-            print(f"[ERROR] Invalid argument format: '{args.dt}'. Please use YYYY-MM-DD HH:MM:SS format.", file=sys.stderr)
-            sys.exit(1)
-            
-    elif args.command == 'high-traffic':
-        try:
-            threshold = int(args.threshold)
-            subset = df[df['traffic_volume'] >= threshold]
-            print(f"\n--- Found {len(subset)} records exceeding volume threshold of {threshold} ---")
-            if not subset.empty:
-                display_cols = ['date_time', 'traffic_volume', 'congestion_category', 'weather_main']
-                print(subset[display_cols].head(15).to_string(index=False))
-        except Exception as e:
-            logger.error("Invalid threshold argument format supplied: %s. Exception: %s", args.threshold, str(e))
-            print(f"[ERROR] Invalid threshold argument: '{args.threshold}' must be an integer.", file=sys.stderr)
-            sys.exit(1)
-
-    elif args.command == 'weekday-vs-weekend':
-        stats = df.groupby('is_weekend')['traffic_volume'].agg(['mean', 'median', 'max', 'min'])
-        print("\n--- Traffic comparison Weekdays (0) vs Weekends (1) ---")
-        print(stats.to_string())
+        logger.critical(f"Application failed to start: {e}", exc_info=True)
 
 if __name__ == '__main__':
     main()

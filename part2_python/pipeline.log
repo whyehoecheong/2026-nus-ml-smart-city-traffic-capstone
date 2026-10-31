@@ -1,9 +1,23 @@
-2026-10-17 06:43:27,470 [INFO] cli_app: Command invoked: weekday-vs-weekend with arguments: {'debug': False}
-2026-10-17 06:43:28,346 [INFO] cli_app: Command invoked: query-datetime with arguments: {'debug': False, 'dt': '2012-10-02 09:00:00'}
-2026-10-17 06:43:29,250 [INFO] cli_app: Command invoked: query-datetime with arguments: {'debug': False, 'dt': 'INVALID-DATE-TIME-TEST'}
-2026-10-17 06:43:29,441 [ERROR] cli_app: Invalid datetime input format supplied: INVALID-DATE-TIME-TEST. Exception: Unknown datetime string format, unable to parse: INVALID-DATE-TIME-TEST, at position 0
-2026-10-17 06:45:11,664 [INFO] cli_app: Command invoked: weekday-vs-weekend with arguments: {'debug': False}
-2026-10-17 06:45:42,468 [INFO] cli_app: Command invoked: weekday-vs-weekend with arguments: {'debug': False}
-2026-10-17 06:45:43,388 [INFO] cli_app: Command invoked: query-datetime with arguments: {'debug': False, 'dt': '2012-10-02 09:00:00'}
-2026-10-17 06:45:44,292 [INFO] cli_app: Command invoked: query-datetime with arguments: {'debug': False, 'dt': 'INVALID-DATE-TIME-TEST'}
-2026-10-17 06:45:44,488 [ERROR] cli_app: Invalid datetime input format supplied: INVALID-DATE-TIME-TEST. Exception: Unknown datetime string format, unable to parse: INVALID-DATE-TIME-TEST, at position 0
+2026-10-31 08:44:31,087 - pipeline - INFO - Starting the data pipeline execution...
+2026-10-31 08:44:31,148 - pipeline - INFO - Successfully loaded raw CSV file. Rows: 48204, Columns: 9
+2026-10-31 08:44:31,149 - pipeline - INFO - Schema validation passed. All expected columns are present.
+2026-10-31 08:44:31,177 - pipeline - WARNING - Removed 17 duplicate rows based on identical row values.
+2026-10-31 08:44:31,178 - pipeline - INFO - Completed duplicate row removal check.
+2026-10-31 08:44:31,194 - pipeline - INFO - Successfully parsed 'date_time' to datetime objects.
+2026-10-31 08:44:31,219 - pipeline - INFO - Categorical standardization completed.
+2026-10-31 08:44:31,221 - pipeline - WARNING - Detected 10 rows with an impossible temperature of 0 Kelvin. Initiating monthly median imputation.
+2026-10-31 08:44:31,236 - pipeline - INFO - Imputed temperature outliers utilizing monthly median values.
+2026-10-31 08:44:31,238 - pipeline - WARNING - Detected 1 rows with physically implausible rainfall (>9000mm). Initiating monthly median imputation.
+2026-10-31 08:44:31,252 - pipeline - INFO - Imputed extreme rainfall outliers utilizing monthly median values.
+2026-10-31 08:44:31,257 - pipeline - INFO - Pipeline executed successfully!
+2026-10-31 08:44:31,259 - feature_engineering - INFO - Shape of dataset BEFORE feature engineering: 48187 rows, 9 columns.
+2026-10-31 08:44:31,311 - feature_engineering - DEBUG - Calculated Quartile Thresholds for Congestion: Q25=1192.5, Q50=3379.0, Q75=4933.0
+2026-10-31 08:44:31,317 - feature_engineering - INFO - Shape of dataset AFTER feature engineering: 48187 rows, 29 columns.
+2026-10-31 08:44:31,607 - visualizations - INFO - Successfully saved Figure 1 to: plots/traffic_by_hour_weekend.png
+2026-10-31 08:44:31,910 - visualizations - INFO - Successfully saved Figure 2 to: plots/temp_vs_traffic.png
+2026-10-31 08:44:32,181 - visualizations - INFO - Successfully saved Figure 3 to: plots/congestion_distribution.png
+2026-10-31 08:44:32,224 - TrafficApp - INFO - Command Invoked: recommend-travel | Arguments: day_of_week=0
+2026-10-31 08:44:32,240 - TrafficApp - INFO - Command Invoked: query-datetime | Arguments: datetime_str='Invalid-Date'
+2026-10-31 08:44:32,241 - TrafficApp - ERROR - Invalid input for datetime: 'Invalid-Date'. Format must be YYYY-MM-DD HH:MM:SS.
+2026-10-31 08:44:32,241 - TrafficApp - INFO - Command Invoked: recommend-travel | Arguments: day_of_week=Invalid-Day
+2026-10-31 08:44:32,242 - TrafficApp - ERROR - Invalid day_of_week: 'Invalid-Day'. Must be an integer between 0 (Monday) and 6 (Sunday).
