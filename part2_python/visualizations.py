@@ -1,49 +1,76 @@
-import os
-import logging
 import matplotlib.pyplot as plt
 import seaborn as sns
+import os
+import logging
 
+# Configure module-level logger
 logger = logging.getLogger(__name__)
 
-def generate_and_save_plots(df, output_dir='capstone_part2'):
-    """Creates and saves three key visualizations highlighting traffic trends."""
-    os.makedirs(output_dir, exist_ok=True)
+def generate_and_save_plots(df):
+    """
+    Generates three informative Matplotlib/Seaborn plots and saves them with logging verification.
+    """
     sns.set_theme(style="whitegrid")
-    
-    # Plot 1: Traffic Demand by Hour of Day
-    plt.figure(figsize=(10, 6))
-    sns.lineplot(data=df, x='hour', y='traffic_volume', errorbar=None, marker='o', color='royalblue')
-    plt.title('Traffic Volume patterns by Hour of Day', fontsize=14)
-    plt.xlabel('Hour of Day', fontsize=12)
-    plt.ylabel('Average Traffic Volume', fontsize=12)
-    plot_1_path = os.path.join(output_dir, 'traffic_by_hour.png')
-    plt.tight_layout()
-    plt.savefig(plot_1_path, dpi=300)
-    plt.close()
-    logger.info("Successfully saved figure: %s", plot_1_path)
+    os.makedirs('plots', exist_ok=True)
 
-    # Plot 2: Weekday vs Weekend average traffic
-    plt.figure(figsize=(8, 6))
-    sns.barplot(data=df, x='is_weekend', y='traffic_volume', palette='muted')
-    plt.title('Average Traffic Volume: Weekdays (0) vs Weekends (1)', fontsize=14)
-    plt.xlabel('Weekend Indicator', fontsize=12)
-    plt.ylabel('Average Traffic Volume', fontsize=12)
-    plot_2_path = os.path.join(output_dir, 'weekday_vs_weekend.png')
-    plt.tight_layout()
-    plt.savefig(plot_2_path, dpi=300)
-    plt.close()
-    logger.info("Successfully saved figure: %s", plot_2_path)
+    # 1. Figure 1: Weekday vs. Weekend Hourly Traffic Demand
+    plt.figure(figsize=(10, 5))
+    hourly_trend = df.groupby(['hour', 'is_weekend'])['traffic_volume'].mean().reset_index()
+    sns.lineplot(
+        data=hourly_trend,
+        x='hour',
+        y='traffic_volume',
+        hue='is_weekend',
+        palette='tab10',
+        marker='o'
+    )
+    plt.title('Average Traffic Volume by Hour (Weekday vs. Weekend)')
+    plt.xlabel('Hour of Day')
+    plt.ylabel('Average Traffic Volume')
+    plt.legend(title='Is Weekend', labels=['Weekday', 'Weekend'])
+    plt.xticks(range(0, 24))
 
-    # Plot 3: Traffic Volume Distribution across Weather Conditions
-    plt.figure(figsize=(12, 6))
-    order = df.groupby('weather_main')['traffic_volume'].median().sort_values(ascending=False).index
-    sns.boxplot(data=df, x='weather_main', y='traffic_volume', order=order, palette='Set2')
-    plt.title('Traffic Volume Distribution Across Weather Conditions', fontsize=14)
-    plt.xticks(rotation=45)
-    plt.xlabel('Weather Condition', fontsize=12)
-    plt.ylabel('Traffic Volume', fontsize=12)
-    plot_3_path = os.path.join(output_dir, 'traffic_by_weather.png')
-    plt.tight_layout()
-    plt.savefig(plot_3_path, dpi=300)
+    fig1_path = 'plots/traffic_by_hour_weekend.png'
+    plt.savefig(fig1_path, bbox_inches='tight')
     plt.close()
-    logger.info("Successfully saved figure: %s", plot_3_path)
+    logger.info(f"Successfully saved Figure 1 to: {fig1_path}")
+
+    # 2. Figure 2: Temperature vs. Traffic Volume
+    plt.figure(figsize=(10, 5))
+    sns.scatterplot(
+        data=df.sample(n=min(1000, len(df)), random_state=42),
+        x='temp',
+        y='traffic_volume',
+        hue='congestion_category',
+        palette='viridis',
+        alpha=0.6
+    )
+    plt.title('Temperature (K) vs. Traffic Volume (Sampled Data)')
+    plt.xlabel('Temperature (Kelvin)')
+    plt.ylabel('Traffic Volume')
+    plt.legend(title='Congestion Category')
+
+    fig2_path = 'plots/temp_vs_traffic.png'
+    plt.savefig(fig2_path, bbox_inches='tight')
+    plt.close()
+    logger.info(f"Successfully saved Figure 2 to: {fig2_path}")
+
+    # 3. Figure 3: Distribution of Traffic Congestion Categories
+    plt.figure(figsize=(8, 5))
+    order = ['Low', 'Medium-Low', 'Medium-High', 'High']
+    sns.countplot(
+        data=df,
+        x='congestion_category',
+        order=order,
+        palette='coolwarm',
+        hue='congestion_category',
+        legend=False
+    )
+    plt.title('Distribution of Traffic Congestion Categories')
+    plt.xlabel('Congestion Category')
+    plt.ylabel('Count')
+
+    fig3_path = 'plots/congestion_distribution.png'
+    plt.savefig(fig3_path, bbox_inches='tight')
+    plt.close()
+    logger.info(f"Successfully saved Figure 3 to: {fig3_path}")
