@@ -18,7 +18,7 @@ def predict_traffic():
     model, scaler = load_artifacts()
     if not model or not scaler:
         return jsonify({"status": "error", "message": "Required model or scaler binaries not found!"}), 500
-    
+
     data = request.get_json(force=True, silent=True)
     if not data:
          return jsonify({"status": "error", "message": "Invalid or empty JSON body"}), 400
@@ -36,7 +36,7 @@ def predict_traffic():
         raw_input = np.array([[data[feat] for feat in required_features]])
         scaled_input = scaler.transform(raw_input)
         prediction = model.predict(scaled_input)[0]
-        
+
         return jsonify({
             "status": "success",
             "predicted_traffic_volume": round(float(prediction), 2),

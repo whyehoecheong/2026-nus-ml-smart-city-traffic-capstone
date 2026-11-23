@@ -1,4 +1,4 @@
-artifact_path: /content/mlruns/1/models/m-cb86e5f7620d4400833a5c9f9660c610/artifacts
+artifact_path: /content/mlruns/1/models/m-b3954051ebb748ed9de8537962439bc7/artifacts
 flavors:
   python_function:
     env:
@@ -7,7 +7,7 @@ flavors:
     loader_module: mlflow.sklearn
     model_path: model.skops
     predict_fn: predict
-    python_version: 3.13.15
+    python_version: 3.13.16
   sklearn:
     code: null
     pickled_model: model.skops
@@ -15,10 +15,10 @@ flavors:
     sklearn_version: 1.6.1
     skops_trusted_types:
     - sklearn.tree._tree.Tree
-mlflow_version: 3.17.1
-model_id: m-cb86e5f7620d4400833a5c9f9660c610
-model_size_bytes: 36637067
-model_uuid: m-cb86e5f7620d4400833a5c9f9660c610
+mlflow_version: 3.18.0
+model_id: m-b3954051ebb748ed9de8537962439bc7
+model_size_bytes: 36163595
+model_uuid: m-b3954051ebb748ed9de8537962439bc7
 prompts: null
-run_id: 8f2d3815506340c79f8b5dbd49abe43a
-utc_time_created: '2026-10-20 00:46:31.670977'
+run_id: 9b725658e9ea419da7e5177f5ba8a703
+utc_time_created: '2026-11-20 02:41:07.429972'
