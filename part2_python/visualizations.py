@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 
 def generate_and_save_plots(df):
     """
-    Generates three informative Matplotlib/Seaborn plots and saves them with logging verification.
+    Generates and saves informative Matplotlib/Seaborn plots with clear logging verification.
     """
     sns.set_theme(style="whitegrid")
     os.makedirs('plots', exist_ok=True)
@@ -35,20 +35,20 @@ def generate_and_save_plots(df):
     plt.close()
     logger.info(f"Successfully saved Figure 1 to: {fig1_path}")
 
-    # 2. Figure 2: Temperature vs. Traffic Volume
+    # 2. Figure 2: Temperature vs. Traffic Volume with Congestion Tiers
     plt.figure(figsize=(10, 5))
     sns.scatterplot(
         data=df.sample(n=min(1000, len(df)), random_state=42),
         x='temp',
         y='traffic_volume',
-        hue='congestion_category',
+        hue='quartile_congestion_tier',
         palette='viridis',
         alpha=0.6
     )
     plt.title('Temperature (K) vs. Traffic Volume (Sampled Data)')
     plt.xlabel('Temperature (Kelvin)')
     plt.ylabel('Traffic Volume')
-    plt.legend(title='Congestion Category')
+    plt.legend(title='Quartile Congestion Tier')
 
     fig2_path = 'plots/temp_vs_traffic.png'
     plt.savefig(fig2_path, bbox_inches='tight')
@@ -57,20 +57,41 @@ def generate_and_save_plots(df):
 
     # 3. Figure 3: Distribution of Traffic Congestion Categories
     plt.figure(figsize=(8, 5))
-    order = ['Low', 'Medium-Low', 'Medium-High', 'High']
+    order = ['Quartile-Low', 'Quartile-Medium-Low', 'Quartile-Medium-High', 'Quartile-High']
     sns.countplot(
         data=df,
-        x='congestion_category',
+        x='quartile_congestion_tier',
         order=order,
         palette='coolwarm',
-        hue='congestion_category',
+        hue='quartile_congestion_tier',
         legend=False
     )
     plt.title('Distribution of Traffic Congestion Categories')
-    plt.xlabel('Congestion Category')
+    plt.xlabel('Quartile Congestion Tier')
     plt.ylabel('Count')
 
     fig3_path = 'plots/congestion_distribution.png'
     plt.savefig(fig3_path, bbox_inches='tight')
     plt.close()
     logger.info(f"Successfully saved Figure 3 to: {fig3_path}")
+
+    # 4. Figure 4: Weather Conditions vs. Traffic Volume
+    if 'weather_main' in df.columns:
+        plt.figure(figsize=(12, 6))
+        sns.boxplot(
+            data=df,
+            x='weather_main',
+            y='traffic_volume',
+            palette='Set2',
+            hue='weather_main',
+            legend=False
+        )
+        plt.title('Traffic Volume Distribution across Weather Conditions')
+        plt.xlabel('Weather Condition')
+        plt.ylabel('Traffic Volume')
+        plt.xticks(rotation=45)
+
+        fig4_path = 'plots/weather_vs_traffic.png'
+        plt.savefig(fig4_path, bbox_inches='tight')
+        plt.close()
+        logger.info(f"Successfully saved Figure 4 to: {fig4_path}")
