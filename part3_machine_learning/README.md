@@ -1,19 +1,43 @@
-This directory includes a few sample datasets to get you started.
+Interstate Traffic Volume Modeling & MLOps Pipeline
+This project implements an end-to-end Machine Learning operations (MLOps) pipeline for traffic forecasting, risk prediction, travel recommendation, and production model monitoring using the Metro Interstate Traffic Volume dataset.
 
-*   `california_housing_data*.csv` is California housing data from the 1990 US
-    Census; more information is available at:
-    https://docs.google.com/document/d/e/2PACX-1vRhYtsvc5eOR2FWNCwaBiKL6suIOrxJig8LcSBbmCbyYsayia_DvPOOBlXZ4CAlQ5nlDD8kTaIDRwrN/pub
+📊 Data & Proxy Target Clarification
+Accident Dataset Status: This project uses a documented proxy for accident risk rather than a real, raw accident record dataset.
+Proxy Logic: The proxy variable high_risk was engineered based on:
+Highly congested traffic conditions (traffic volume in the upper quantiles: High or Severe).
+Severe or low-visibility environmental conditions (Thunderstorm, Snow, Squall, Tornado, Mist, Rain, Fog, Haze, Drizzle, Smoke).
+📂 Project Structure
+├── Metro_Interstate_Traffic_Volume.csv  # Dataset containing hourly volume & weather
+├── rf_accident_risk_classifier.joblib   # Serialized classification model artifact
+├── rf_traffic_volume_regressor.joblib   # Serialized regression model artifact
+├── feature_scaler.joblib                # Scaler utilized for feature standardization
+├── mlflow.db                            # SQLite database housing MLflow run metadata
+├── mlruns/                              # Local directory holding logged MLflow binaries
+│
+├── recommendation_system/               # Temporal Optimizer Module
+│   └── recommender.py                   # Dynamic travel window recommending functions
+│
+└── Monitoring/                          # Production Monitoring Module
+    └── monitor_dashboard.py             # Feature Drift, Accuracy Drift, and Gradio Panel
+🚀 Execution & Setup Instructions
+1. Prerequisites & Package Installation
+Install the required third-party libraries for the application:
 
-*   `mnist_*.csv` is a small sample of the
-    [MNIST database](https://en.wikipedia.org/wiki/MNIST_database), which is
-    described at: http://yann.lecun.com/exdb/mnist/
+pip install pandas numpy scikit-learn joblib mlxtend mlflow gradio scipy torch
+2. Running Experiment Tracking (MLflow)
+To verify model tracking parameters, metrics, and models locally in SQLite:
 
-*   `anscombe.json` contains a copy of
-    [Anscombe's quartet](https://en.wikipedia.org/wiki/Anscombe%27s_quartet); it
-    was originally described in
+# Check the sqlite tracking runs
+mlflow ui --backend-store-uri sqlite:///mlflow.db
+3. Executing the Travel Timing Recommender
+To run the recommendation module, import and execute the recommender function inside python:
 
-    Anscombe, F. J. (1973). 'Graphs in Statistical Analysis'. American
-    Statistician. 27 (1): 17-21. JSTOR 2682899.
+from recommendation_system.recommender import recommend_travel_window
+import pandas as pd
 
-    and our copy was prepared by the
-    [vega_datasets library](https://github.com/altair-viz/vega_datasets/blob/4f67bdaad10f45e3549984e17e1b3088c731503d/vega_datasets/_data/anscombe.json).
+dfp = pd.read_csv('Metro_Interstate_Traffic_Volume.csv')
+recommend_travel_window(dfp, day_type='Weekday', weather_condition='Rain')
+4. Running the Production Monitoring & Alerting Dashboard
+Launch the interactive Gradio monitoring panel locally to simulate and test feature drift (Kolmogorov-Smirnov Test) and prediction error drift (MSE degradation warnings):
+
+python Monitoring/monitor_dashboard.py
