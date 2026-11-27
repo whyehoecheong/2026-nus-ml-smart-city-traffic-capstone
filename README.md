@@ -62,7 +62,7 @@ smart-city-traffic-capstone/
 │
 └── part3_machine_learning/                            # Part 3: Supervised, Deep Learning & MLOps
     ├── notebooks/
-    │   └── Capstone_Part_3_v1.ipynb                   # End-to-end ML notebook (Tasks 1 through 6)
+    │   └── Capstone_Part_3_v3.ipynb                   # End-to-end ML notebook (Tasks 1 through 6)
     ├── models/                                        # Serialized production models (.joblib)
     │   ├── rf_traffic_volume_regressor.joblib         # Random Forest regressor for traffic volume
     │   ├── rf_accident_risk_classifier.joblib         # Random Forest classifier for accident risk
@@ -127,7 +127,7 @@ pip install pandas numpy scikit-learn matplotlib seaborn joblib mlflow shap tens
 ### 5.3 Executing Part 3 Machine Learning Notebook
 Open and run all cells sequentially in Jupyter Notebook / Google Colab:
 ```bash
-jupyter notebook part3_machine_learning/notebooks/Capstone_Part_3_v1.ipynb
+jupyter notebook part3_machine_learning/notebooks/Capstone_Part_3_v3.ipynb
 ```
 
 ---
@@ -228,7 +228,7 @@ To reproduce all results from scratch in chronological order:
    python part2_python/cli_app/app.py query-datetime "2018-09-30 23:00:00"
    ```
 5. **Step 5 (Execute MLflow & Modeling Workflow)**:
-   - Run the cells in [`part3_machine_learning/notebooks/Capstone_Part_3_v1.ipynb`](file:///Users/whcheong/desktop/ai%20data%20science/capstone/smart-city-traffic-capstone/part3_machine_learning/notebooks/Capstone_Part_3_v1.ipynb) to re-train the models, log runs into MLflow, generate SHAP beeswarm plots, and export model `.joblib` files.
+   - Run the cells in [`part3_machine_learning/notebooks/Capstone_Part_3_v3.ipynb`](file:///Users/whcheong/desktop/ai%20data%20science/capstone/smart-city-traffic-capstone/part3_machine_learning/notebooks/Capstone_Part_3_v3.ipynb) to re-train the models, log runs into MLflow, generate SHAP beeswarm plots, and export model `.joblib` files.
 6. **Step 6 (Run Route Recommender & Model Monitoring)**:
    ```bash
    python part3_machine_learning/recommendation_system/recommender.py
